@@ -146,13 +146,21 @@ JSON
   printf '%s\n' "$logs" | tail -25
   echo "───────────────────────────────────────────────────"
 
-  if printf '%s' "$logs" | grep -qiE 'UNAUTHENTICATED|expired token|unauthorized|401|403|invalid.?key|authentication|인증 (실패|오류)'; then
+  # BE 결과 콜백 실패는 판정에서 뺀다. 시험 요청의 requestId는 가짜라 BE가 nonce 검증으로
+  # 항상 거절하고(HTTP 403 FORBIDDEN), 그 줄이 아래 '403' 패턴에 걸려 살아 있는 키를 FAIL로
+  # 판정했다 (2026-12-04 발견). 콜백 실패는 handler의 '[Handler] Request failed for'·
+  # 'Failed to send error callback' 줄과 그 스택(들여쓴 'at ...')으로만 찍힌다.
+  # 키 문제는 '[TrackerDelivery] GraphQL errors'·'[<택배사>] HTTP 401' 줄로 남으므로 그대로 잡힌다.
+  local tracker_logs
+  tracker_logs="$(printf '%s\n' "$logs" | grep -vE '\[Handler\] (Request failed for|Failed to send error callback)|^[[:space:]]+at ' || true)"
+
+  if printf '%s' "$tracker_logs" | grep -qiE 'UNAUTHENTICATED|expired token|unauthorized|401|403|invalid.?key|authentication|인증 (실패|오류)'; then
     echo "판정: ✗ FAIL — 인증 에러 감지 (env 반영 실패 또는 키 무효)"
     return 1
   fi
   # 'Dispatching to'는 외부 호출 **직전**에 우리 핸들러가 찍는 줄이라 응답의 증거가
   # 아니다 — 키가 죽어도 항상 뜬다. 응답을 받은 뒤에만 나오는 신호로만 판정한다.
-  if printf '%s' "$logs" | grep -qiE '운송장번호를 확인|No tracking events'; then
+  if printf '%s' "$tracker_logs" | grep -qiE '운송장번호를 확인|No tracking events'; then
     echo "판정: ✓ PASS — 외부 응답 수신 (env 반영 확인)"
     return 0
   fi

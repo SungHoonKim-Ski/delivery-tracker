@@ -121,7 +121,9 @@ aws logs tail /aws/lambda/dev-onuljang-courier-tracker --region ap-northeast-2 -
 - **정상 (키 유효):** `[Carrier] Dispatching to LOGEN ...` 후 1~2초 외부 호출이 발생하고,
   가짜 운송장번호 때문에 `운송장번호를 확인해주세요` / `No tracking events found` 로 끝난다.
   외부 호출까지 도달했다는 것이 키가 유효하다는 신호다.
-  (BE 콜백은 Nonce UUID 검증으로 가짜 requestId를 항상 거부하므로, 콜백 실패는 정상이다.)
+  (BE 콜백은 Nonce UUID 검증으로 가짜 requestId를 항상 거부하므로, 콜백 실패는 정상이다.
+  거부는 `[Handler] Request failed for ...: Error: HTTP 403 ... 유효하지 않은 nonce`로 찍히며,
+  스크립트는 이 줄과 그 스택을 판정에서 뺀다.)
 - **비정상 (키 무효/만료):** carrier dispatch 직후 **즉시** 인증 에러가 뜨고 외부 호출 지연이 없다.
 
 검증은 "외부 호출 도달 여부"만 본다. 가짜 운송장번호이므로 실제 추적 결과가 없는 것은 정상이다.
